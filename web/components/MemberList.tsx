@@ -3,10 +3,10 @@ import {
   bundleByMaterial,
   membersFromAnswers,
 } from "@/lib/box";
-import type { QaAnswers } from "@/lib/qa";
+import { isPanelProduct, type QaAnswers } from "@/lib/qa";
 
 export function MemberList({ answers }: { answers: QaAnswers }) {
-  if (answers.product !== "箱" && answers.product !== "パネル") return null;
+  if (answers.product !== "箱" && !isPanelProduct(answers.product)) return null;
   const members = membersFromAnswers(answers);
   const bundles = bundleByMaterial(members);
   if (bundles.length === 0) return null;
@@ -14,7 +14,7 @@ export function MemberList({ answers }: { answers: QaAnswers }) {
 
   return (
     <div className="parts">
-      {answers.product === "パネル"
+      {isPanelProduct(answers.product)
         ? faces.map((item) => <SheetPreview key={item.id} member={item} />)
         : null}
       {bundles.map((bundle) => (

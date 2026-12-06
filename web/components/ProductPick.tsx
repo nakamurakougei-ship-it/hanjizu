@@ -11,6 +11,22 @@ function IsoSvg({ children }: { children: ReactNode }) {
   );
 }
 
+function FlashPanelIcon() {
+  return (
+    <IsoSvg>
+      <path d="M20 30 L50 16 L78 30 L48 44 Z" fill="#efe6d4" />
+      <path d="M20 30 L20 36 L48 50 L48 44 Z" fill="#8d6a3e" />
+      <path d="M48 44 L48 50 L78 36 L78 30 Z" fill="#b08958" />
+      <path
+        d="M30 31 L50 22 L68 31 L48 40 Z"
+        fill="none"
+        stroke="#6b3a1f"
+        strokeWidth="1.3"
+      />
+    </IsoSvg>
+  );
+}
+
 function PanelIcon() {
   return (
     <IsoSvg>
@@ -72,6 +88,7 @@ function CounterIcon() {
 
 const ICONS: Record<ProductKind, () => ReactNode> = {
   パネル: PanelIcon,
+  フラッシュパネル: FlashPanelIcon,
   箱: OkidaiIcon,
   箱物: HakomonoIcon,
   扉付き: DoorIcon,
@@ -80,6 +97,7 @@ const ICONS: Record<ProductKind, () => ReactNode> = {
 
 const PRODUCTS: { value: ProductKind; ready: boolean }[] = [
   { value: "パネル", ready: true },
+  { value: "フラッシュパネル", ready: true },
   { value: "箱", ready: true },
   { value: "箱物", ready: false },
   { value: "扉付き", ready: false },

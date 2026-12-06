@@ -7,6 +7,7 @@ import {
   STEP_TITLES,
   decidedSteps,
   defaultAnswers,
+  isPanelProduct,
   nextStep,
   pathFor,
   prevStep,
@@ -16,12 +17,15 @@ import {
   type FrameWin,
   type JoinKind,
   type MaterialOpt,
+  type NakaRail,
+  type PanelCore,
   type PanelSides,
   type QaAnswers,
   type RailKind,
   type StepId,
   type TopSection,
 } from "@/lib/qa";
+import { coreSection } from "@/lib/panel";
 
 import { ProductIcon, ProductPick } from "@/components/ProductPick";
 import { MemberList } from "@/components/MemberList";
@@ -68,14 +72,19 @@ function answerLine(step: Exclude<StepId, "done">, answers: QaAnswers): string {
   }
   if (step === "join") return answers.join ?? "";
   if (step === "size") {
-    if (answers.product === "パネル") {
+    if (isPanelProduct(answers.product)) {
       return `${answers.width} × ${answers.height} mm ${answers.sides ?? ""}`;
     }
     return `${answers.width} × ${answers.depth} × ${answers.height} mm`;
   }
+  if (step === "core") return answers.core ?? "";
   if (step === "boneUse") return answers.boneUse ?? "";
   if (step === "railKind") return answers.railKind ?? "";
   if (step === "frameWin") return answers.frameWin ?? "縦勝ち";
+  if (step === "nakaRail") return answers.nakaRail ?? "";
+  if (step === "nakaRailCount") {
+    return answers.nakaRailCount ? `${answers.nakaRailCount}本` : "";
+  }
   if (step === "materials") return `${answers.faceMaterial ?? ""} 3mm`;
   if (step === "finish") {
     return `長手 ${answers.finishLong} ／ 短手 ${answers.finishShort}`;
@@ -93,7 +102,7 @@ export function HanjizuApp() {
   const [openingOut, setOpeningOut] = useState(false);
   const decided = decidedSteps(step, answers);
   const panelFollowUp =
-    answers.product === "パネル" && step !== "product" && step !== "done";
+    isPanelProduct(answers.product) && step !== "product" && step !== "done";
   const backTo = prevStep(step, answers);
 
   useEffect(() => {
@@ -145,6 +154,13 @@ export function HanjizuApp() {
         join: () => {
           delete next.join;
         },
+        core: () => {
+          delete next.core;
+          delete next.boneUse;
+          delete next.railKind;
+          delete next.frameWin;
+          delete next.faceMaterial;
+        },
         boneUse: () => {
           delete next.boneUse;
         },
@@ -153,6 +169,13 @@ export function HanjizuApp() {
         },
         frameWin: () => {
           delete next.frameWin;
+        },
+        nakaRail: () => {
+          delete next.nakaRail;
+          delete next.nakaRailCount;
+        },
+        nakaRailCount: () => {
+          delete next.nakaRailCount;
         },
         materials: () => {
           delete next.faceMaterial;
@@ -166,9 +189,12 @@ export function HanjizuApp() {
         delete next.construction;
         delete next.topSection;
         delete next.join;
+        delete next.core;
         delete next.boneUse;
         delete next.railKind;
         delete next.frameWin;
+        delete next.nakaRail;
+        delete next.nakaRailCount;
         delete next.sides;
         delete next.faceMaterial;
       }
@@ -204,7 +230,9 @@ export function HanjizuApp() {
               {questionFor(step, answers)}
             </p>
             {panelFollowUp ? (
-              <p className="question q-panel-matter">パネルの詳細を尋ねます</p>
+              <p className="question q-panel-matter">
+                {answers.product}の詳細を尋ねます
+              </p>
             ) : null}
           </>
         )}
@@ -245,16 +273,20 @@ export function HanjizuApp() {
             {step === "product" ? (
               <ProductPick
                 onPick={(value) => {
-                  const next =
-                    value === "パネル"
-                      ? {
-                          ...answers,
-                          product: value,
-                          width: 900,
-                          height: 1800,
-                          sides: "片面" as const,
-                        }
-                      : { ...answers, product: value };
+                  const next = isPanelProduct(value)
+                    ? {
+                        ...answers,
+                        product: value,
+                        width: 900,
+                        height: 1800,
+                        sides: "片面" as const,
+                      }
+                    : { ...answers, product: value };
+                  if (value !== "フラッシュパネル") delete next.core;
+                  if (value !== "パネル") {
+                    delete next.boneUse;
+                    delete next.railKind;
+                  }
                   setAnswers(next);
                   goTo(nextStep("product", next));
                 }}
@@ -307,11 +339,11 @@ export function HanjizuApp() {
 
             {step === "size" ? (
               <form
-                className={`composer-form${answers.product === "パネル" ? " panel-size" : ""}`}
+                className={`composer-form${isPanelProduct(answers.product) ? " panel-size" : ""}`}
                 onSubmit={(event) => {
                   event.preventDefault();
                   const next =
-                    answers.product === "パネル" && !answers.sides
+                    isPanelProduct(answers.product) && !answers.sides
                       ? { ...answers, sides: "片面" as const }
                       : answers;
                   setAnswers(next);
@@ -320,7 +352,7 @@ export function HanjizuApp() {
               >
                 <div className="dims">
                   <label>
-                    {answers.product === "パネル" ? "横（幅）" : "巾 W"}
+                    {isPanelProduct(answers.product) ? "横（幅）" : "巾 W"}
                     <input
                       type="number"
                       min={1}
@@ -333,7 +365,7 @@ export function HanjizuApp() {
                       }
                     />
                   </label>
-                  {answers.product === "パネル" ? (
+                  {isPanelProduct(answers.product) ? (
                     <label>
                       縦（高さ）
                       <input
@@ -364,7 +396,7 @@ export function HanjizuApp() {
                       />
                     </label>
                   )}
-                  {answers.product === "パネル" ? null : (
+                  {isPanelProduct(answers.product) ? null : (
                     <label>
                       高さ H
                       <input
@@ -381,7 +413,7 @@ export function HanjizuApp() {
                     </label>
                   )}
                 </div>
-                {answers.product === "パネル" ? (
+                {isPanelProduct(answers.product) ? (
                   <div className="choice-row side-toggle">
                     {(["片面", "両面"] as PanelSides[]).map((value, index) => (
                       <span key={value} className="side-pair">
@@ -413,13 +445,37 @@ export function HanjizuApp() {
               </form>
             ) : null}
 
+            {step === "core" ? (
+              <ChoiceRow
+                choices={[
+                  { value: "LVL", label: "LVL", hint: "30×45", ready: true },
+                  { value: "ジェルトン", label: "ジェルトン", hint: "30×45", ready: true },
+                ]}
+                onPick={(value: PanelCore) => {
+                  const next = { ...answers, core: value };
+                  setAnswers(next);
+                  goTo(nextStep("core", next));
+                }}
+              />
+            ) : null}
+
             {step === "boneUse" ? (
               <>
                 <p className="now-ask">骨の向きを選択</p>
                 <ChoiceRow
                   choices={[
-                    { value: "成使い", label: "成使い", hint: "成 30mm", ready: true },
-                    { value: "横使い", label: "横使い", hint: "成 20mm", ready: true },
+                    {
+                      value: "成使い",
+                      label: "成使い",
+                      hint: `成 ${coreSection("小割").long}mm`,
+                      ready: true,
+                    },
+                    {
+                      value: "横使い",
+                      label: "横使い",
+                      hint: `成 ${coreSection("小割").short}mm`,
+                      ready: true,
+                    },
                   ]}
                   onPick={(value: BoneUse) => {
                     const next = { ...answers, boneUse: value };
@@ -462,6 +518,56 @@ export function HanjizuApp() {
                   goTo(nextStep("frameWin", next));
                 }}
               />
+            ) : null}
+
+            {step === "nakaRail" ? (
+              <ChoiceRow
+                choices={[
+                  { value: "なし", label: "なし", ready: true },
+                  { value: "均等割", label: "均等割", hint: "本数を入れる", ready: true },
+                ]}
+                onPick={(value: NakaRail) => {
+                  const next = { ...answers, nakaRail: value };
+                  if (value === "なし") delete next.nakaRailCount;
+                  setAnswers(next);
+                  goTo(nextStep("nakaRail", next));
+                }}
+              />
+            ) : null}
+
+            {step === "nakaRailCount" ? (
+              <form
+                className="composer-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const count = answers.nakaRailCount ?? 1;
+                  const next = {
+                    ...answers,
+                    nakaRailCount: count >= 1 ? Math.floor(count) : 1,
+                  };
+                  setAnswers(next);
+                  goTo(nextStep("nakaRailCount", next));
+                }}
+              >
+                <label>
+                  本数
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={answers.nakaRailCount ?? 1}
+                    onChange={(event) =>
+                      setAnswers((prev) => ({
+                        ...prev,
+                        nakaRailCount: Number(event.target.value),
+                      }))
+                    }
+                  />
+                </label>
+                <button type="submit" className="next">
+                  この本数で進む
+                </button>
+              </form>
             ) : null}
 
             {step === "materials" ? (
