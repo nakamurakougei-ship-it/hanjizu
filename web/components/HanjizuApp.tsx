@@ -16,12 +16,14 @@ import {
   type FrameWin,
   type JoinKind,
   type MaterialOpt,
+  type PanelCore,
   type PanelSides,
   type QaAnswers,
   type RailKind,
   type StepId,
   type TopSection,
 } from "@/lib/qa";
+import { coreSection } from "@/lib/panel";
 
 import { ProductIcon, ProductPick } from "@/components/ProductPick";
 import { MemberList } from "@/components/MemberList";
@@ -73,6 +75,7 @@ function answerLine(step: Exclude<StepId, "done">, answers: QaAnswers): string {
     }
     return `${answers.width} × ${answers.depth} × ${answers.height} mm`;
   }
+  if (step === "core") return answers.core ?? "";
   if (step === "boneUse") return answers.boneUse ?? "";
   if (step === "railKind") return answers.railKind ?? "";
   if (step === "frameWin") return answers.frameWin ?? "縦勝ち";
@@ -145,6 +148,13 @@ export function HanjizuApp() {
         join: () => {
           delete next.join;
         },
+        core: () => {
+          delete next.core;
+          delete next.boneUse;
+          delete next.railKind;
+          delete next.frameWin;
+          delete next.faceMaterial;
+        },
         boneUse: () => {
           delete next.boneUse;
         },
@@ -166,6 +176,7 @@ export function HanjizuApp() {
         delete next.construction;
         delete next.topSection;
         delete next.join;
+        delete next.core;
         delete next.boneUse;
         delete next.railKind;
         delete next.frameWin;
@@ -413,13 +424,39 @@ export function HanjizuApp() {
               </form>
             ) : null}
 
+            {step === "core" ? (
+              <ChoiceRow
+                choices={[
+                  { value: "小割", label: "小割", hint: "20×30", ready: true },
+                  { value: "LVL", label: "LVL", hint: "30×45", ready: true },
+                  { value: "ジェルトン", label: "ジェルトン", hint: "30×45", ready: true },
+                ]}
+                onPick={(value: PanelCore) => {
+                  const next = { ...answers, core: value };
+                  if (value !== "小割") delete next.railKind;
+                  setAnswers(next);
+                  goTo(nextStep("core", next));
+                }}
+              />
+            ) : null}
+
             {step === "boneUse" ? (
               <>
                 <p className="now-ask">骨の向きを選択</p>
                 <ChoiceRow
                   choices={[
-                    { value: "成使い", label: "成使い", hint: "成 30mm", ready: true },
-                    { value: "横使い", label: "横使い", hint: "成 20mm", ready: true },
+                    {
+                      value: "成使い",
+                      label: "成使い",
+                      hint: `成 ${coreSection(answers.core).long}mm`,
+                      ready: true,
+                    },
+                    {
+                      value: "横使い",
+                      label: "横使い",
+                      hint: `成 ${coreSection(answers.core).short}mm`,
+                      ready: true,
+                    },
                   ]}
                   onPick={(value: BoneUse) => {
                     const next = { ...answers, boneUse: value };

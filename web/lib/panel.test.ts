@@ -54,6 +54,10 @@ test("基本パネル 1800×900 成使い・全部小割・片面", () => {
   assert.equal(byName["中骨1"].length, 1800 - 2 * 20);
   assert.equal(byName["中骨1"].width, 20);
   assert.equal(members.filter((item) => item.name.startsWith("中骨")).length, 1);
+  assert.equal(members.filter((item) => item.name.startsWith("横桟")).length, 3);
+  assert.equal(byName["横桟1"].length, 859);
+  assert.equal(byName["横桟1"].width, 20);
+  assert.equal(byName["横桟1"].materialKey, "小割 20×30 30");
 
   assert.equal(byName["面材 表"].length, 1800);
   assert.equal(byName["面材 表"].width, 900);
@@ -82,6 +86,16 @@ test("上下桟を垂木にすると成は30のまま面巾が40", () => {
   assert.equal(members.find((item) => item.name === "左縦")?.materialKey, "小割 20×30 30");
 });
 
+test("中残が450以下なら中骨も横桟も0本", () => {
+  assert.equal(nakaCount(360, KOGARA.short, MAX_NAKA_NOKORI_MM), 0);
+  assert.equal(nakaCount(450, KOGARA.short, MAX_NAKA_NOKORI_MM), 0);
+  const members = panelMembers(panelAnswers({ width: 400, height: 300 }));
+  assert.equal(members.some((item) => item.name.startsWith("中骨")), false);
+  assert.equal(members.some((item) => item.name.startsWith("横桟")), false);
+  assert.ok(members.some((item) => item.name === "上桟"));
+  assert.ok(members.some((item) => item.name === "左縦"));
+});
+
 test("横使いでは成20・面巾30で、上下垂木は出さない", () => {
   const members = panelMembers(panelAnswers({ boneUse: "横使い" }));
   const stile = members.find((item) => item.name === "左縦");
@@ -107,6 +121,11 @@ test("横勝ちなら横桟が通り、縦と中骨を1mm短くする", () => {
   assert.equal(top.length, 1800);
   assert.equal(stile.length, 900 - 2 * 20 - HANSEI_SHORT_MM);
   assert.equal(naka.length, stile.length);
+  assert.equal(members.filter((item) => item.name.startsWith("中骨")).length, 3);
+  const yoko = members.find((item) => item.name === "横桟1");
+  assert.ok(yoko);
+  assert.equal(yoko.length, 1800);
+  assert.equal(members.filter((item) => item.name.startsWith("横桟")).length, 1);
 });
 
 test("両面なら面材が表裏出る", () => {
@@ -115,8 +134,9 @@ test("両面なら面材が表裏出る", () => {
   assert.ok(members.some((item) => item.name === "面材 裏"));
 });
 
-test("パネルの質問は寸法のあと骨へ。横使いと縦長では出ない枝を聞かない", () => {
+test("パネルの質問は寸法のあと芯と骨へ。出ない枝は聞かない", () => {
   assert.equal(nextStep("product", panelAnswers()), "size");
+  assert.equal(nextStep("size", panelAnswers()), "core");
   assert.equal(
     nextStep("product", { ...defaultAnswers(), product: "箱" }),
     "topSection",
@@ -126,6 +146,7 @@ test("パネルの質問は寸法のあと骨へ。横使いと縦長では出�
   assert.deepEqual(pathFor(tall), [
     "product",
     "size",
+    "core",
     "boneUse",
     "railKind",
     "materials",
@@ -138,4 +159,46 @@ test("パネルの質問は寸法のあと骨へ。横使いと縦長では出�
   const wide = panelAnswers({ width: 1800, height: 900 });
   assert.ok(pathFor(wide).includes("frameWin"));
   assert.equal(nextStep("railKind", wide), "frameWin");
+});
+
+test("LVLもジェルトンも小割と同じ順で、面のベニヤまで聞く", () => {
+  for (const core of ["LVL", "ジェルトン"] as const) {
+    const tall = panelAnswers({ core, boneUse: "成使い" });
+    assert.deepEqual(pathFor(tall), [
+      "product",
+      "size",
+      "core",
+      "boneUse",
+      "materials",
+      "done",
+    ]);
+    assert.equal(pathFor(tall).includes("railKind"), false);
+    const wide = panelAnswers({ core, boneUse: "成使い", width: 1800, height: 900 });
+    assert.equal(nextStep("boneUse", wide), "frameWin");
+    assert.equal(nextStep("frameWin", wide), "materials");
+  }
+
+  const lvl = panelMembers(
+    panelAnswers({ core: "LVL", boneUse: "成使い", faceMaterial: "シナベニヤ" }),
+  );
+  const top = lvl.find((item) => item.name === "上桟");
+  const face = lvl.find((item) => item.name === "面材 表");
+  assert.ok(top);
+  assert.ok(face);
+  assert.equal(top.thickness, 45);
+  assert.equal(top.width, 30);
+  assert.equal(top.length, 900 - 2 * 30);
+  assert.equal(top.materialKey, "LVL 30×45 45");
+  assert.equal(face.materialKey, "シナベニヤ 3");
+  assert.equal(face.thickness, PANEL_FACE_T_MM);
+
+  const jelutong = panelMembers(
+    panelAnswers({ core: "ジェルトン", boneUse: "横使い" }),
+  );
+  const stile = jelutong.find((item) => item.name === "左縦");
+  assert.ok(stile);
+  assert.equal(stile.thickness, 30);
+  assert.equal(stile.width, 45);
+  assert.equal(stile.materialKey, "ジェルトン 30×45 30");
+  assert.ok(jelutong.some((item) => item.materialKey.startsWith("ラワンベニヤ")));
 });

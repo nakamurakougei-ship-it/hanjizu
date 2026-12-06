@@ -1,10 +1,48 @@
 import type { Member } from "./model";
-import type { QaAnswers } from "./qa";
+import type { PanelCore, QaAnswers } from "./qa";
 
 /** 小割 20×30 */
 export const KOGARA = { short: 20, long: 30 };
-/** 垂木 30×40 */
+/** 垂木 30×40。小割の成使いの上下桟だけ */
 export const TARUKI = { short: 30, long: 40 };
+/**
+ * LVL とジェルトンの家具用芯。30×45。
+ * 成使いは 45 を成、30 を面巾。横使いは逆。
+ */
+export const CORE_STICK = { short: 30, long: 45 };
+
+export const PANEL_CORES: Record<
+  PanelCore,
+  { label: string; short: number; long: number }
+> = {
+  小割: { label: "小割 20×30", short: KOGARA.short, long: KOGARA.long },
+  LVL: { label: "LVL 30×45", short: CORE_STICK.short, long: CORE_STICK.long },
+  ジェルトン: {
+    label: "ジェルトン 30×45",
+    short: CORE_STICK.short,
+    long: CORE_STICK.long,
+  },
+};
+
+export function coreSection(core: PanelCore | undefined) {
+  return PANEL_CORES[core ?? "小割"];
+}
+
+export function coreSei(
+  core: PanelCore | undefined,
+  use: "成使い" | "横使い",
+): number {
+  const section = coreSection(core);
+  return use === "成使い" ? section.long : section.short;
+}
+
+export function coreFace(
+  core: PanelCore | undefined,
+  use: "成使い" | "横使い",
+): number {
+  const section = coreSection(core);
+  return use === "成使い" ? section.short : section.long;
+}
 /** 半生材の横桟（負け側）を計算より短くする */
 export const HANSEI_SHORT_MM = 1;
 /** 中残の最大間隔 */
@@ -12,11 +50,11 @@ export const MAX_NAKA_NOKORI_MM = 450;
 export const PANEL_FACE_T_MM = 3;
 
 export function kogaraSei(use: "成使い" | "横使い"): number {
-  return use === "成使い" ? KOGARA.long : KOGARA.short;
+  return coreSei("小割", use);
 }
 
 export function kogaraFace(use: "成使い" | "横使い"): number {
-  return use === "成使い" ? KOGARA.short : KOGARA.long;
+  return coreFace("小割", use);
 }
 
 export function nakaCount(inner: number, faceW: number, maxGap: number): number {
@@ -76,16 +114,23 @@ function skin(id: string, name: string, length: number, width: number, material:
 export function panelMembers(answers: QaAnswers): Member[] {
   const W = answers.width;
   const H = answers.height;
+  const core = answers.core ?? "小割";
+  const section = coreSection(core);
   const use = answers.boneUse ?? "成使い";
-  const sei = kogaraSei(use);
-  const fw = kogaraFace(use);
-  const railsTaruki = use === "成使い" && answers.railKind === "上下垂木";
+  const sei = coreSei(core, use);
+  const fw = coreFace(core, use);
+  const railsTaruki =
+    core === "小割" && use === "成使い" && answers.railKind === "上下垂木";
   const railFace = railsTaruki ? TARUKI.long : fw;
-  const railName = railsTaruki ? "垂木 30×40" : "小割 20×30";
-  const kogaraName = "小割 20×30";
+  const railName = railsTaruki ? "垂木 30×40" : section.label;
   const tateWin = answers.frameWin !== "横勝ち";
-  const innerW = W - 2 * fw;
-  const naka = nakaCount(innerW, fw, MAX_NAKA_NOKORI_MM);
+  const coreHansei = core === "小割";
+  const railHansei = coreHansei || railsTaruki;
+  const railCut = tateWin && railHansei ? HANSEI_SHORT_MM : 0;
+  const stileCut = !tateWin && coreHansei ? HANSEI_SHORT_MM : 0;
+  const yokoCut = tateWin && coreHansei ? HANSEI_SHORT_MM : 0;
+  const naka = nakaCount(W - 2 * fw, fw, MAX_NAKA_NOKORI_MM);
+  const yoko = nakaCount(H - 2 * railFace, fw, MAX_NAKA_NOKORI_MM);
   const out: Member[] = [];
 
   if (tateWin) {
@@ -96,7 +141,7 @@ export function panelMembers(answers: QaAnswers): Member[] {
         length: H,
         width: fw,
         thickness: sei,
-        materialName: kogaraName,
+        materialName: section.label,
       }),
       stick({
         id: "panel-stile-r",
@@ -104,12 +149,12 @@ export function panelMembers(answers: QaAnswers): Member[] {
         length: H,
         width: fw,
         thickness: sei,
-        materialName: kogaraName,
+        materialName: section.label,
       }),
       stick({
         id: "panel-rail-t",
         name: "上桟",
-        length: W - 2 * fw - HANSEI_SHORT_MM,
+        length: W - 2 * fw - railCut,
         width: railFace,
         thickness: sei,
         materialName: railName,
@@ -117,7 +162,7 @@ export function panelMembers(answers: QaAnswers): Member[] {
       stick({
         id: "panel-rail-b",
         name: "下桟",
-        length: W - 2 * fw - HANSEI_SHORT_MM,
+        length: W - 2 * fw - railCut,
         width: railFace,
         thickness: sei,
         materialName: railName,
@@ -144,25 +189,23 @@ export function panelMembers(answers: QaAnswers): Member[] {
       stick({
         id: "panel-stile-l",
         name: "左縦",
-        length: H - 2 * railFace - HANSEI_SHORT_MM,
+        length: H - 2 * railFace - stileCut,
         width: fw,
         thickness: sei,
-        materialName: kogaraName,
+        materialName: section.label,
       }),
       stick({
         id: "panel-stile-r",
         name: "右縦",
-        length: H - 2 * railFace - HANSEI_SHORT_MM,
+        length: H - 2 * railFace - stileCut,
         width: fw,
         thickness: sei,
-        materialName: kogaraName,
+        materialName: section.label,
       }),
     );
   }
 
-  const nakaLen = tateWin
-    ? H - 2 * railFace
-    : H - 2 * railFace - HANSEI_SHORT_MM;
+  const nakaLen = tateWin ? H - 2 * railFace : H - 2 * railFace - stileCut;
   for (let i = 0; i < naka; i += 1) {
     out.push(
       stick({
@@ -171,7 +214,21 @@ export function panelMembers(answers: QaAnswers): Member[] {
         length: nakaLen,
         width: fw,
         thickness: sei,
-        materialName: kogaraName,
+        materialName: section.label,
+      }),
+    );
+  }
+
+  const yokoLen = tateWin ? W - 2 * fw - yokoCut : W;
+  for (let i = 0; i < yoko; i += 1) {
+    out.push(
+      stick({
+        id: `panel-yoko-${i}`,
+        name: `横桟${i + 1}`,
+        length: yokoLen,
+        width: fw,
+        thickness: sei,
+        materialName: section.label,
       }),
     );
   }

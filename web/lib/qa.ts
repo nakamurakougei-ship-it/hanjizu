@@ -32,12 +32,15 @@ export type BoneUse = "成使い" | "横使い";
 export type RailKind = "全部小割" | "上下垂木";
 export type FrameWin = "縦勝ち" | "横勝ち";
 export type PanelSides = "片面" | "両面";
+/** パネルの芯。フラッシュ（骨＋面材）の中身で、作り三種とは別。 */
+export type PanelCore = "小割" | "LVL" | "ジェルトン";
 
 export type QaAnswers = {
   product?: ProductKind;
   construction?: FaceBuild;
   topSection?: TopSection;
   join?: JoinKind;
+  core?: PanelCore;
   boneUse?: BoneUse;
   railKind?: RailKind;
   frameWin?: FrameWin;
@@ -57,6 +60,7 @@ export type StepId =
   | "topSection"
   | "join"
   | "size"
+  | "core"
   | "boneUse"
   | "railKind"
   | "frameWin"
@@ -77,8 +81,9 @@ const BOX_PATH: StepId[] = [
 
 export function pathFor(answers: QaAnswers): StepId[] {
   if (answers.product !== "パネル") return BOX_PATH;
-  const path: StepId[] = ["product", "size", "boneUse"];
-  if (answers.boneUse !== "横使い") path.push("railKind");
+  const path: StepId[] = ["product", "size", "core", "boneUse"];
+  const core = answers.core ?? "小割";
+  if (core === "小割" && answers.boneUse !== "横使い") path.push("railKind");
   if (answers.width > answers.height) path.push("frameWin");
   path.push("materials", "done");
   return path;
@@ -124,10 +129,11 @@ export function questionFor(step: StepId, answers: QaAnswers): string {
       ? "幅と高さと、面材は片面ですか両面ですか。"
       : "仕上がり寸法を入れてください。";
   }
+  if (step === "core") return "芯は、何にしますか。";
   if (step === "boneUse") return "骨の向きを選択";
   if (step === "railKind") return "上下桟は、小割のままですか。垂木にしますか。";
   if (step === "frameWin") return "幅のほうが長いので、横を勝ちにしますか。";
-  if (step === "materials") return "面材は、どれにしますか。";
+  if (step === "materials") return "面のベニヤは、どれにしますか。";
   if (step === "finish") return "長手と短手の仕上げは、どれですか。";
   if (answers.product === "パネル") return "実厚は、何ミリですか。";
   return "天板の実厚は、何ミリですか。";
@@ -139,6 +145,7 @@ export const STEP_TITLES: Record<Exclude<StepId, "done">, string> = {
   topSection: "天の断面",
   join: "当たり",
   size: "仕上がり寸法",
+  core: "芯",
   boneUse: "骨の向き",
   railKind: "上下桟",
   frameWin: "枠の勝ち",

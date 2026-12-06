@@ -10,7 +10,7 @@ import {
   type Face,
 } from "./model";
 import { splitOversize } from "./split";
-import { kogaraSei, panelMembers, PANEL_FACE_T_MM } from "./panel";
+import { coreSei, panelMembers, PANEL_FACE_T_MM } from "./panel";
 import {
   FINISH_THICK_MM,
   YOTORI_MM,
@@ -51,7 +51,7 @@ export function boxFromAnswers(answers: QaAnswers): Product {
   const t = answers.lumberT;
 
   if (answers.product === "パネル") {
-    const sei = kogaraSei(answers.boneUse ?? "成使い");
+    const sei = coreSei(answers.core, answers.boneUse ?? "成使い");
     const skins = answers.sides === "両面" ? 2 : 1;
     const thick = sei + PANEL_FACE_T_MM * skins;
     const box = emptyBox("パネル", answers.width, answers.height, thick);
