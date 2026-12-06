@@ -7,15 +7,20 @@ export const KOGARA = { short: 20, long: 30 };
 export const TARUKI = { short: 30, long: 40 };
 /**
  * LVL とジェルトンの家具用芯。30×45。
- * 成使いは 45 を成、30 を面巾。横使いは逆。
+ * フラッシュパネルは横使いだけ。成は 30、面巾は 45。
  */
 export const CORE_STICK = { short: 30, long: 45 };
+
+const KOGARA_SECTION = {
+  label: "小割 20×30",
+  short: KOGARA.short,
+  long: KOGARA.long,
+};
 
 export const PANEL_CORES: Record<
   PanelCore,
   { label: string; short: number; long: number }
 > = {
-  小割: { label: "小割 20×30", short: KOGARA.short, long: KOGARA.long },
   LVL: { label: "LVL 30×45", short: CORE_STICK.short, long: CORE_STICK.long },
   ジェルトン: {
     label: "ジェルトン 30×45",
@@ -24,12 +29,13 @@ export const PANEL_CORES: Record<
   },
 };
 
-export function coreSection(core: PanelCore | undefined) {
-  return PANEL_CORES[core ?? "小割"];
+export function coreSection(core: PanelCore | "小割" | undefined) {
+  if (core === "LVL" || core === "ジェルトン") return PANEL_CORES[core];
+  return KOGARA_SECTION;
 }
 
 export function coreSei(
-  core: PanelCore | undefined,
+  core: PanelCore | "小割" | undefined,
   use: "成使い" | "横使い",
 ): number {
   const section = coreSection(core);
@@ -37,7 +43,7 @@ export function coreSei(
 }
 
 export function coreFace(
-  core: PanelCore | undefined,
+  core: PanelCore | "小割" | undefined,
   use: "成使い" | "横使い",
 ): number {
   const section = coreSection(core);
@@ -114,9 +120,10 @@ function skin(id: string, name: string, length: number, width: number, material:
 export function panelMembers(answers: QaAnswers): Member[] {
   const W = answers.width;
   const H = answers.height;
-  const core = answers.core ?? "小割";
+  const flash = answers.product === "フラッシュパネル";
+  const core = flash ? (answers.core ?? "LVL") : "小割";
   const section = coreSection(core);
-  const use = answers.boneUse ?? "成使い";
+  const use = flash ? "横使い" : (answers.boneUse ?? "成使い");
   const sei = coreSei(core, use);
   const fw = coreFace(core, use);
   const railsTaruki =
@@ -130,7 +137,11 @@ export function panelMembers(answers: QaAnswers): Member[] {
   const stileCut = !tateWin && coreHansei ? HANSEI_SHORT_MM : 0;
   const yokoCut = tateWin && coreHansei ? HANSEI_SHORT_MM : 0;
   const naka = nakaCount(W - 2 * fw, fw, MAX_NAKA_NOKORI_MM);
-  const yoko = nakaCount(H - 2 * railFace, fw, MAX_NAKA_NOKORI_MM);
+  const yokoCount = answers.nakaRailCount ?? 0;
+  const yoko =
+    answers.nakaRail === "均等割" && Number.isFinite(yokoCount) && yokoCount >= 1
+      ? Math.floor(yokoCount)
+      : 0;
   const out: Member[] = [];
 
   if (tateWin) {
@@ -224,7 +235,7 @@ export function panelMembers(answers: QaAnswers): Member[] {
     out.push(
       stick({
         id: `panel-yoko-${i}`,
-        name: `横桟${i + 1}`,
+        name: `中桟${i + 1}`,
         length: yokoLen,
         width: fw,
         thickness: sei,

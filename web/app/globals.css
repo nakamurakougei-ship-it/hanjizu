@@ -346,6 +346,8 @@ body.no-bg {
   font-size: 0.92rem;
   color: #000;
   letter-spacing: 0.06em;
+  text-align: center;
+  line-height: 1.25;
 }
 
 .icon-btn:hover:not(:disabled) .icon-name {

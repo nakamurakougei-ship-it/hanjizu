@@ -15,6 +15,7 @@ import {
   FINISH_THICK_MM,
   YOTORI_MM,
   isSheetFinish,
+  isPanelProduct,
   type MaterialOpt,
   type QaAnswers,
 } from "./qa";
@@ -50,8 +51,12 @@ export function emptyBox(id: string, width: number, depth: number, height: numbe
 export function boxFromAnswers(answers: QaAnswers): Product {
   const t = answers.lumberT;
 
-  if (answers.product === "パネル") {
-    const sei = coreSei(answers.core, answers.boneUse ?? "成使い");
+  if (isPanelProduct(answers.product)) {
+    const flash = answers.product === "フラッシュパネル";
+    const sei = coreSei(
+      flash ? (answers.core ?? "LVL") : "小割",
+      flash ? "横使い" : (answers.boneUse ?? "成使い"),
+    );
     const skins = answers.sides === "両面" ? 2 : 1;
     const thick = sei + PANEL_FACE_T_MM * skins;
     const box = emptyBox("パネル", answers.width, answers.height, thick);
@@ -362,7 +367,7 @@ export function membersFromProduct(product: Product): Member[] {
 }
 
 export function membersFromAnswers(answers: QaAnswers): Member[] {
-  if (answers.product === "パネル") return panelMembers(answers);
+  if (isPanelProduct(answers.product)) return panelMembers(answers);
   return splitOversize(membersFromProduct(boxFromAnswers(answers)));
 }
 
